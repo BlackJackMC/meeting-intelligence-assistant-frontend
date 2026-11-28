@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { convertBoardImage, type ConversionStage } from './api'
+import { convertBoardImage, type ConversionStage, type PolygonCorners } from './api'
 
 type PreviewPageProps = {
   file: File
   size: { width: number; height: number }
+  polygon: PolygonCorners | null
   onBack: () => void
 }
 
@@ -18,7 +19,7 @@ const stageMessages: Record<ConversionStage, string> = {
   downloading: 'Downloading generated SVG…',
 }
 
-function PreviewPage({ file, size: { width, height }, onBack }: PreviewPageProps) {
+function PreviewPage({ file, size: { width, height }, polygon, onBack }: PreviewPageProps) {
   const titleRef = useRef<HTMLHeadingElement>(null)
   const [attempt, setAttempt] = useState(0)
   const [svg, setSvg] = useState<ExportState>({ status: 'preparing', stage: 'uploading' })
@@ -42,6 +43,7 @@ function PreviewPage({ file, size: { width, height }, onBack }: PreviewPageProps
         }
       },
       controller.signal,
+      polygon,
     )
       .then((blob) => {
         if (controller.signal.aborted) return
@@ -59,7 +61,7 @@ function PreviewPage({ file, size: { width, height }, onBack }: PreviewPageProps
       controller.abort()
       if (svgUrl) URL.revokeObjectURL(svgUrl)
     }
-  }, [file, attempt])
+  }, [file, polygon, attempt])
 
   return (
     <main className="mx-auto w-full max-w-5xl px-5 pb-12 pt-10 sm:px-8 sm:pt-16">
