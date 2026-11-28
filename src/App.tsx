@@ -10,6 +10,7 @@ import uploadBadge from './assets/HERO/web/hero-floating-3.webp'
 import limeDot from './assets/HERO/web/hero-floating-4.webp'
 import uploadCloud from './assets/HERO/web/upload-cloud.webp'
 import PreviewPage from './PreviewPage'
+import { isConvexQuad } from './PolygonSelector'
 import UploadPage, { type SelectedImage } from './UploadPage'
 
 type Screen = 'home' | 'upload' | 'preview'
@@ -47,7 +48,12 @@ function App() {
         />
       )}
       {screen === 'preview' && image?.size && (
-        <PreviewPage file={image.file} size={image.size} onBack={() => setScreen('upload')} />
+        <PreviewPage
+          file={image.file}
+          size={image.size}
+          polygon={isConvexQuad(image.polygon) ? image.polygon : null}
+          onBack={() => setScreen('upload')}
+        />
       )}
       {screen === 'home' && (
         <main className="landing-hero">

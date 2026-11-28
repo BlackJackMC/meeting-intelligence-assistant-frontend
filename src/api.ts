@@ -1,4 +1,6 @@
 export type ConversionStage = 'uploading' | 'processing' | 'downloading'
+export type PolygonPoint = [number, number]
+export type PolygonCorners = [PolygonPoint, PolygonPoint, PolygonPoint, PolygonPoint]
 
 type PresignResponse = {
   image_id: string
@@ -51,6 +53,7 @@ export async function convertBoardImage(
   file: File,
   onStage: (stage: ConversionStage) => void,
   signal: AbortSignal,
+  polygon?: PolygonCorners | null,
 ): Promise<Blob> {
   onStage('uploading')
 
@@ -83,6 +86,8 @@ export async function convertBoardImage(
 
   const processRes = await fetch(`${API_BASE}/api/v1/boards/${encodeURIComponent(image_id)}/process`, {
     method: 'POST',
+    headers: polygon ? { 'Content-Type': 'application/json' } : undefined,
+    body: polygon ? JSON.stringify({ polygon }) : undefined,
     signal,
   })
   if (!processRes.ok) {
