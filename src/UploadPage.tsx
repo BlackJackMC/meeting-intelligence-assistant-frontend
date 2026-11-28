@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import uploadCloud from './assets/HERO/web/upload-cloud.webp'
 
-const supportedImageTypes = ['image/jpeg', 'image/png']
-const maxImageBytes = 10_000_000
+const supportedImageTypes = ['image/jpeg', 'image/png', 'image/webp']
+const maxImageBytes = 100_000_000
 
 export type SelectedImage = {
   file: File
@@ -36,11 +36,11 @@ function UploadPage({ image, onImageChange, onClose, onConvert }: UploadPageProp
     if (files.length > 1) {
       setError('Choose one image at a time.')
     } else if (!supportedImageTypes.includes(file.type)) {
-      setError('Choose a JPG or PNG image.')
+      setError('Choose a JPG, PNG, or WebP image.')
     } else if (file.size === 0) {
       setError('This file is empty. Choose another image.')
     } else if (file.size > maxImageBytes) {
-      setError('Choose an image that is 10 MB or smaller.')
+      setError('Choose an image that is 100 MB or smaller.')
     } else {
       onImageChange({ file, url: URL.createObjectURL(file), size: null })
       setError('')
@@ -62,12 +62,12 @@ function UploadPage({ image, onImageChange, onClose, onConvert }: UploadPageProp
           </button>
         </header>
 
-        <p id="upload-help" className="sr-only">Choose one JPG or PNG image, up to 10 MB.</p>
+        <p id="upload-help" className="sr-only">Choose one JPG, PNG, or WebP image, up to 100 MB.</p>
 
         <input
           ref={inputRef}
           type="file"
-          accept=".jpg,.jpeg,.png,image/jpeg,image/png"
+          accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
           className="hidden"
           onChange={(event) => {
             if (event.currentTarget.files) selectImage(event.currentTarget.files)
