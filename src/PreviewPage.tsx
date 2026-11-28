@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { convertBoardImage, type ConversionStage } from './api'
 
 type PreviewPageProps = {
   file: File
@@ -6,11 +7,21 @@ type PreviewPageProps = {
   onBack: () => void
 }
 
-type ExportState = { status: 'preparing' } | { status: 'ready'; url: string } | { status: 'failed' }
+type ExportState =
+  | { status: 'preparing'; stage: ConversionStage }
+  | { status: 'ready'; url: string }
+  | { status: 'failed'; message: string }
+
+const stageMessages: Record<ConversionStage, string> = {
+  uploading: 'Uploading whiteboard image…',
+  processing: 'Vectorizing whiteboard (this may take a moment)…',
+  downloading: 'Downloading generated SVG…',
+}
 
 function PreviewPage({ file, size: { width, height }, onBack }: PreviewPageProps) {
   const titleRef = useRef<HTMLHeadingElement>(null)
-  const [svg, setSvg] = useState<ExportState>({ status: 'preparing' })
+  const [attempt, setAttempt] = useState(0)
+  const [svg, setSvg] = useState<ExportState>({ status: 'preparing', stage: 'uploading' })
   const downloadName = (file.name.replace(/\.[^.]+$/, '') || 'board2vec') + '.svg'
 
   useEffect(() => {
@@ -18,30 +29,37 @@ function PreviewPage({ file, size: { width, height }, onBack }: PreviewPageProps
   }, [])
 
   useEffect(() => {
-    const reader = new FileReader()
+    const controller = new AbortController()
     let svgUrl: string | undefined
 
-    reader.onload = () => {
-      if (typeof reader.result !== 'string') {
-        setSvg({ status: 'failed' })
-        return
-      }
+    setSvg({ status: 'preparing', stage: 'uploading' })
 
-      // Embed the source bytes so the exported SVG opens without the original file.
-      const markup = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
-  <image width="${width}" height="${height}" href="${reader.result}"/>
-</svg>`
-      svgUrl = URL.createObjectURL(new Blob([markup], { type: 'image/svg+xml' }))
-      setSvg({ status: 'ready', url: svgUrl })
-    }
-    reader.onerror = () => setSvg({ status: 'failed' })
-    reader.readAsDataURL(file)
+    convertBoardImage(
+      file,
+      (stage) => {
+        if (!controller.signal.aborted) {
+          setSvg({ status: 'preparing', stage })
+        }
+      },
+      controller.signal,
+    )
+      .then((blob) => {
+        if (controller.signal.aborted) return
+        svgUrl = URL.createObjectURL(blob)
+        setSvg({ status: 'ready', url: svgUrl })
+      })
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) return
+        const message =
+          error instanceof Error ? error.message : 'Could not vectorize the whiteboard image.'
+        setSvg({ status: 'failed', message })
+      })
 
     return () => {
-      reader.abort()
+      controller.abort()
       if (svgUrl) URL.revokeObjectURL(svgUrl)
     }
-  }, [file, width, height])
+  }, [file, attempt])
 
   return (
     <main className="mx-auto w-full max-w-5xl px-5 pb-12 pt-10 sm:px-8 sm:pt-16">
@@ -51,13 +69,24 @@ function PreviewPage({ file, size: { width, height }, onBack }: PreviewPageProps
             SVG <span className="text-[#2059d8]">preview</span>
           </h1>
           <p className="mt-3 max-w-lg text-neutral-700">
-            This SVG contains the original image. Vector tracing is not available yet.
+            {svg.status === 'ready'
+              ? 'Your vectorized SVG is ready to preview and download.'
+              : 'Converting your whiteboard photo into clean vector paths.'}
           </p>
         </div>
         <div className="flex flex-wrap gap-3">
           <button type="button" onClick={onBack} className="brand-secondary min-h-11 px-5 py-2 font-bold">
             Back
           </button>
+          {svg.status === 'failed' && (
+            <button
+              type="button"
+              onClick={() => setAttempt((count) => count + 1)}
+              className="brand-button min-h-11 px-6 py-2 font-bold"
+            >
+              Retry
+            </button>
+          )}
           {svg.status === 'ready' && (
             <a href={svg.url} download={downloadName} className="brand-button min-h-11 px-6 py-2 font-bold">
               Download SVG
@@ -72,10 +101,14 @@ function PreviewPage({ file, size: { width, height }, onBack }: PreviewPageProps
           <span className="text-sm text-neutral-600">{width} × {height} px</span>
         </figcaption>
         <div className="grid min-h-44 place-items-center bg-[#f4f7ff] p-4 sm:p-6">
-          {svg.status === 'preparing' && <p role="status">Preparing SVG…</p>}
-          {svg.status === 'failed' && <p role="alert" className="text-red-700">Could not prepare the SVG. Go back and try again.</p>}
+          {svg.status === 'preparing' && <p role="status">{stageMessages[svg.stage]}</p>}
+          {svg.status === 'failed' && (
+            <p role="alert" className="max-w-lg text-center text-red-700">
+              {svg.message}
+            </p>
+          )}
           {svg.status === 'ready' && (
-            <img src={svg.url} alt="Whiteboard in the exported SVG" className="block h-auto max-h-[65svh] max-w-full object-contain" />
+            <img src={svg.url} alt="Vectorized whiteboard SVG" className="block h-auto max-h-[65svh] max-w-full object-contain" />
           )}
         </div>
       </figure>
