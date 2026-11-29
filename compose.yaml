@@ -1,0 +1,16 @@
+﻿services:
+  frontend:
+    build:
+      context: .
+      args:
+        VITE_API_BASE_URL: ""
+    ports:
+      - "3000:80"
+    restart: unless-stopped
+    networks:
+      - backend
+
+networks:
+  backend:
+    external: true
+    name: ${BACKEND_NETWORK:-board2vec_default}
